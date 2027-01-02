@@ -12,10 +12,10 @@ import { nomeImovel } from "./nome-imovel.js?v=1";
 import { semAcento, palavraChave, palavrasDe, combina as bate } from "./busca.js?v=1";
 import { ordenarJusto, dadosNegocio } from "./relevancia.js?v=5";
 import { nivelPlano, semPausados, planosDosDonos } from "./planos-base.js?v=18";
-import { docsPorIds } from "./leituras.js?v=9";
-import { estrelas, lerResumos } from "./avaliacoes.js?v=35";
+import { docsPorIds } from "./leituras.js?v=10";
+import { estrelas, lerResumos } from "./avaliacoes.js?v=36";
 import { noLocal, lerLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, PALAVRAS_SERV, PALAVRAS_AUTO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=188";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, PALAVRAS_SERV, PALAVRAS_AUTO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=189";
 import { comunidadeNoAr, CAT_COM, iconeCom } from "./comunidade-cartao.js?v=4";
 import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=3";
 

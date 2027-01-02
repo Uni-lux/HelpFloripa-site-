@@ -11,10 +11,10 @@
 // - Sempre com o nome da pessoa, nunca "o negócio".
 // =====================================================
 import { fotoSegura, conferirEmail, emailPendente, MSG_EMAIL } from "./seguranca.js?v=8";
-import { lerResumos } from "./avaliacoes.js?v=35";
-import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=58";
-import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=188";
-import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
+import { lerResumos } from "./avaliacoes.js?v=36";
+import { abrirQueixa, responderQueixa, resolverQueixa, semResposta, MOTIVOS, PRAZO_DIAS } from "./queixas.js?v=59";
+import { NOMES_TIPO, PAGINA_TIPO } from "./vitrine.js?v=189";
+import { docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=10";
 import { semPausados } from "./planos-base.js?v=18";
 import { chamarFuncao } from "./funcoes.js?v=9";
 import { lerLocal, noLocal, aoMudarLocal } from "./local-escolhido.js?v=3";
@@ -23,7 +23,7 @@ import { palavraChave, combina } from "./busca.js?v=1";
 import { lerCopia, guardarCopia, textoDaCopia } from "./copia-lista.js?v=1";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
 import { ligarQuadro, casca } from "./quadro-rede.js?v=7";
-import { ligarPuxar } from "./puxar-atualizar.js?v=31";
+import { ligarPuxar } from "./puxar-atualizar.js?v=32";
 
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };

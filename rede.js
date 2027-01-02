@@ -19,9 +19,9 @@ import { guardarFotosPub, lerFotosPub, apagarFotosPub } from "./fotos-guardadas.
 import { conferirEmail, emailPendente, MSG_EMAIL, midiaSegura } from "./seguranca.js?v=8";
 import { ouvirReclamacoes, TEXTO_RECLAMACAO, linkReclamacao } from "./avisos-reclamacoes.js?v=18";
 import { ouvirItensEquipe, TEXTO_EQUIPE, linkEquipe } from "./avisos-equipe.js?v=3";
-import "./painel-avisos.js?v=93";
+import "./painel-avisos.js?v=94";
 import { pintarVideoDaCapa } from "./capa-perfil.js?v=1";
-import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=9";
+import { docComValidade, docsComValidade, docsPorIds, esquecer } from "./leituras.js?v=10";
 import { docRapido } from "./rapido.js?v=2";
 import { resumoPublico, temPublico } from "./publico-alvo.js?v=1";
 import { avisoLocal } from "./aviso-local.js?v=1";
@@ -32,7 +32,7 @@ import { avisoPlano } from "./planos-base.js?v=18";
 import { lerReacoesFlash } from "./flash-avisos.js?v=4";
 import { fontesDoSino, ouvirFonte } from "./sino-fontes.js?v=2";
 import { casca, irPagina } from "./quadro-rede.js?v=7";
-import { palavrasBusca } from "./pessoas.js?v=11"; // o sino abre o painel de notificações na própria página
+import { palavrasBusca } from "./pessoas.js?v=12"; // o sino abre o painel de notificações na própria página
 import { registrarGosto, PESO } from "./gosto.js?v=2";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { seletorDuracao, fimEscolhido, fimDaEnquete, encerrada, faltaTexto, dataCurta, resumoResultado, guardarInfoEnquete, enquetesEncerradas, textoEnqueteFim, linhaChave, MAX_PUB_MIN, lerContasEnquete, resultadoFinal, sortearFatia, pedacoDaEnquete } from "./enquetes.js?v=7";
@@ -926,11 +926,13 @@ export async function lerResumoEstrelas(postId) {
 // voltar ao Diário ou abrir o Explorar logo depois não lê tudo de novo.
 export async function lerResumosEstrelas(ids) {
   const r = new Map(), falta = [];
-  for (const id of ids) { const g = contador("r:" + id); if (g?.comResumo) r.set(id, g); else falta.push(id); }
+  for (const id of ids) { const g = contador("r:" + id); if (g?.comResumo) r.set(id, g); else if (!contador("rn:" + id)) falta.push(id); }
   await Promise.all(Array.from({ length: Math.ceil(falta.length / 30) }, (_, k) => falta.slice(k * 30, k * 30 + 30)).map(async (lote) => {
     try {
       const s = await fb.getDocs(fb.query(fb.collection(fb.db, "diario_notas"), fb.where(fb.documentId(), "in", lote)));
       s.docs.forEach((d) => { const x = comEsperado(d.id, { ...resumoDe(d.data()), comResumo: true }); r.set(d.id, x); guardarContador("r:" + d.id, x); });
+      // Sem resumo no servidor (ninguém curtiu): anotado, senão a mesma pergunta voltava a cada abertura e segurava a lista.
+      if (!s.metadata?.fromCache) { const tem = new Set(s.docs.map((d) => d.id)); lote.forEach((id) => { if (!tem.has(id)) guardarContador("rn:" + id, 1); }); }
     } catch {}
   }));
   return r;
@@ -1673,7 +1675,7 @@ export async function verRespostasCaixa(item, alvo, aoMudar) {
       acao("chat", "Responder", () => responderNoChat(r.uid, cartaoRespostaCaixa(item.caixa, r, alvo)));
     }
     // Pôr a resposta no seu flash (como no Instagram): pergunta + resposta, sem o nome de quem respondeu.
-    acao("raio", "No flash", () => import("./stories.js?v=260").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
+    acao("raio", "No flash", () => import("./stories.js?v=261").then((m) => m.compartilharRespostaNoFlash({ pergunta: item.caixa.pergunta, texto: r.texto, cor: item.caixa.cor || "" }))).title = "Compartilhar esta resposta no seu flash";
     acao("lixo", "Apagar", async () => {
       if (!(await confirmarHF({ titulo: "Apagar esta resposta?", texto: "Ela some da sua caixa de perguntas.", ok: "Apagar", icone: "lixo" }))) return;
       try { await fb.deleteDoc(fb.doc(fb.db, "caixa_respostas", r.id)); todas = todas.filter((x) => x.id !== r.id); pintarNums(); pintarLista(); aoMudar?.(); } catch (e) { toast("Não foi possível apagar: " + erroAmigavel(e)); }
@@ -2525,7 +2527,7 @@ export const linkPublicacao = (post) => `${location.origin}${location.pathname.r
 // Compartilhar: no seu flash (como no Instagram), pelo Mensagens ou o link (outros apps).
 export async function compartilharPublicacao(post) {
   abrirOpcoes("Compartilhar", [
-    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=260").then((m) => m.compartilharNoFlash(post)); } },
+    post.mediaTipo !== "video" && { rotulo: "Adicionar ao seu flash", icone: "raio", fn: () => { registrarGosto(post, PESO.compartilhar, eu.uid); import("./stories.js?v=261").then((m) => m.compartilharNoFlash(post)); } },
     { rotulo: "Enviar pelo Mensagens", icone: "enviar", fn: () => enviarParaAmigos(post) },
     { rotulo: "Compartilhar link", icone: "compartilhar", fn: () => compartilharLink(post) }
   ]);
@@ -3402,7 +3404,7 @@ async function escolherMarcados() {
     const t = busca.value.trim();
     if (!t) { pintar(seguindo); return; }
     tempo = setTimeout(async () => {
-      const { buscarPessoas } = await import("./pessoas.js?v=11");
+      const { buscarPessoas } = await import("./pessoas.js?v=12");
       const achados = await buscarPessoas(fb, t, { limite: 20 }).catch(() => []);
       pintar(achados.map((p) => ({ uid: p.uid, nome: p.nome, fotoPerfil: p.fotoPerfil, nickname: p.nickname })));
     }, 250);

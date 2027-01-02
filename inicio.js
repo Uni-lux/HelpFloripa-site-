@@ -8,15 +8,15 @@
 // - Banner de anúncios: passa sozinho e aceita arrastar com o dedo.
 // =====================================================
 import { fotoSegura } from "./seguranca.js?v=8";
-import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=15";
+import { ligarBusca, abrirBusca, dadosDaBusca, POPULARES } from "./busca-inicio.js?v=16";
 import { porCapa, categoriaDaCapa, iconeCategoria } from "./capa-tipo.js?v=3";
 import { comSigla } from "./siglas.js?v=1";
 import { arrumarNome } from "./nome-padrao.js?v=1";
 import { nomeImovel } from "./nome-imovel.js?v=1";
-import { estrelas, lerResumos, media } from "./avaliacoes.js?v=35";
-import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=9";
+import { estrelas, lerResumos, media } from "./avaliacoes.js?v=36";
+import { docComValidade, docsComValidade, docsPorIds, buscarDeNovo } from "./leituras.js?v=10";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
-import { ligarPuxar } from "./puxar-atualizar.js?v=31";
+import { ligarPuxar } from "./puxar-atualizar.js?v=32";
 import { prepararAoTocar, escolherVitrine } from "./deslizar-flash.js?v=32";
 import { ligarTopoQueSome } from "./barra-rede.js?v=40"; // topo e barra de baixo acompanham o dedo, como na rede
 import { ligarQuadro } from "./quadro-rede.js?v=7"; // a barra leva direto para a rede (rede.html)
@@ -37,7 +37,7 @@ import { ordenarJusto, relevancia, dadosNegocio } from "./relevancia.js?v=5";
 import { nivelPlano, seloPlano, semPausados, mostraSelo, classePlano, planosDosDonos } from "./planos-base.js?v=18";
 import { minhaPosicao, comDistancia, textoDistancia, pedirLocalizacao, rotuloPosicao, esquecerPosicao, posicaoGuardada } from "./perto.js?v=3";
 import { lerLocal, salvarLocal, rotuloLocal, noLocal, escolherLocal, atualizarPeloGps, aoMudarLocal } from "./local-escolhido.js?v=3";
-import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=188";
+import { CATEGORIAS, FINALIDADE, NOMES_TIPO, PAGINA_TIPO, moeda, nomeCategoria, nomeCat } from "./vitrine.js?v=189";
 import { lerComunidade, cartaoComunidade, filtrosComunidade } from "./comunidade-cartao.js?v=4";
 import { lerPorLocal, quandoVisivel } from "./por-local.js?v=2";
 import { NOME_UF } from "./endereco.js?v=1";

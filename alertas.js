@@ -8,10 +8,10 @@
 // 27/12/2026: no estilo do app (e desenhada por ele): abas em texto, listas em linhas, só aparece a seção que tem algo e o botão principal fixo embaixo.
 // Parâmetros: ?aba=sos|pets|roubos|veiculos, ?sos=novo|ID, ?pet=ID, ?achado=ID, ?ocorrencia=ID, ?consultar=X, #config.
 // =====================================================
-import { sosPerto } from "./sos-perto.js?v=58";
+import { sosPerto } from "./sos-perto.js?v=59";
 import { vigiarGps, metrosEntre } from "./gps.js?v=1";
 import { gravarNaRede } from "./gravar-rede.js?v=1";
-import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=289";
+import { $, toast, erroAmigavel, fb, eu, dados, iniciarRede, mandarMensagem, montarBarraRede, escondido, abrirOpcoes } from "./rede.js?v=290";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { comoChegar } from "./como-chegar.js?v=20";
 import { minhaPosicao } from "./perto.js?v=3";

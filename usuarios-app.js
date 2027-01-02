@@ -1,7 +1,8 @@
 // Código da página (saiu de dentro do HTML para ficar guardado no aparelho pelo service worker: a página abre mais rápido).
+import { anotarVazia, eraVazia } from "./rapido.js?v=2";
 import { capaDaArea, categoriaDaCapa } from "./capa-tipo.js?v=3";
 import { ligarTelaNativa } from "./tela-nativa.js?v=25";
-import { ligarPuxar } from "./puxar-atualizar.js?v=31";
+import { ligarPuxar } from "./puxar-atualizar.js?v=32";
 import {
   $, ms, paraData, LIMITE_DOC, el, icone, iniciais, urlSegura, pintarAvatar, pintarCapa, nomeCidade, numero, tempoRelativo, dataCompleta,
   toast, erroAmigavel, notificar, abrirFolha, fecharFolha, pilha, abrirOpcoes, abrirLista, confirmarHF,
@@ -11,28 +12,28 @@ import {
   barraInteracao, montarComentarios, abrirCompositor, montarBarraRede, pintarBarraRede, ouvirAvisos, editarImagem, conferirEmail,
   fotosDoPost, carrosselFotos, idsSalvos, listaColecoes, gravarColecoes, novaColecao, escolherColecao, alternarSalvo, coracaoNaFoto, abrirQuemCurtiu, silenciado, alternarSilenciar, marcarVista, definirOrigem, lerResumosEstrelas, contarComentarios, blocoEnquete, blocoCaixa, atualizarMinhasPublicacoes, apagarFlashesDaPublicacao
 , protegerSe, proteger, ehProtegido
-} from "./rede.js?v=289";
-import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=51";
-import { buscarPessoas } from "./pessoas.js?v=11";
+} from "./rede.js?v=290";
+import { ligarEditarPerfil, abrirEditar, abrirOpcoesFoto, abrirOpcoesCapa, voltarDepoisDeEditar } from "./editar-perfil.js?v=52";
+import { buscarPessoas } from "./pessoas.js?v=12";
 import { abrirDenuncia } from "./denuncias.js?v=35";
 import { camposEndereco, textoCidade } from "./endereco.js?v=1";
 import { salvarPerfil } from "./funcoes.js?v=9";
-import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=35";
+import { avaliarNegocio, avaliarCliente, lerResumo, estrelas, pintarEstrelas } from "./avaliacoes.js?v=36";
 import { lerLinks, pintarLinks, pintarProfissao, esquecerLinks } from "./links-perfil.js?v=5";
-import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=188";
+import { abrirDetalhe as abrirPerfilNegocio, prepararConversa } from "./vitrine.js?v=189";
 import { anelNegocio, esquecerFlashesNegocio } from "./flash-negocio.js?v=32";
 import { semPausados } from "./planos-base.js?v=18";
-import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=260";
+import { novaPublicacao, definirAoPublicarDiario, anelNoPerfil, novoFlash, novoFlashComVideo, voltarAoFlash, novoDestaque, abrirArquivo, editarDestaquePorId } from "./stories.js?v=261";
 window.__hfFlashComVideo = (arq) => novoFlashComVideo(arq);
-import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=246";
+import { abrirVerificacao, explicarSelo } from "./verificacao.js?v=247";
 import { completarGuardados, apagarComGuardado, motivoTexto } from "./guardar.js?v=1";
 import { partesDoTexto, rodapeHashtags } from "./texto-pub.js?v=3";
 import { casca, irPagina, abrirPorCima } from "./quadro-rede.js?v=7";
-import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=289";
+import { abrirComentarios, nomeCurto, adiantarNumeros } from "./rede.js?v=290";
 import { marcarBarra } from "./barra-rede.js?v=40";
-import { docsPorIds } from "./leituras.js?v=9";
-import { corpoDaPublicacao } from "./corpo-post.js?v=33";
-import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=22";
+import { docsPorIds } from "./leituras.js?v=10";
+import { corpoDaPublicacao } from "./corpo-post.js?v=34";
+import { segurarTile, linkPub, compartilharPub, quemPublicou, abrirPreviaPub } from "./previa-pub.js?v=23";
 import { lerModoDuo } from "./duo-modo.js?v=13";
 import { salaoNoPerfil } from "./salao-base.js?v=4";
 import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
@@ -40,6 +41,7 @@ import { textoOffline, ehErroOffline } from "./sem-internet.js?v=9";
 // ======================================================
 // Estado desta página (o resto vem de rede.js)
 // ======================================================
+let postsLidos = false, contagemLida = false; // antes da resposta: o último número conhecido ou "–" (nunca 0)
 let meusPosts = [], postsSemResposta = false; // sem internet: vazio não quer dizer "nunca publicou"
 let meusVinculos = [];
 let telaApp = null; // o desenho desta página para o app (tela-nativa.js)
@@ -150,9 +152,7 @@ function preencherCabecalho(h, p, { posts = 0, seguidores = 0, seguindo = 0 } = 
       proteger(avt, { ativo: sim });
     }).catch(() => {});
   }
-  h.stat("posts").querySelector(".num").textContent = numero(posts);
-  h.stat("seguidores").querySelector(".num").textContent = numero(seguidores);
-  h.stat("seguindo").querySelector(".num").textContent = numero(seguindo);
+  for (const [k, v] of [["posts", posts], ["seguidores", seguidores], ["seguindo", seguindo]]) h.stat(k).querySelector(".num").textContent = v == null ? "–" : numero(v);
 }
 // Perfil pessoal sem a média das estrelas (13/11/2026, pedido dele): a avaliação fica só nos perfis de negócio.
 // Links (Instagram/WhatsApp) em ícones pequenos embaixo da bio; cada um com "quem pode ver" (links-perfil.js).
@@ -209,7 +209,7 @@ function renderizarMeuPerfil() {
     meuCab.stat("seguindo").addEventListener("click", () => abrirListaRelacoes(eu.uid, "seguindo"));
   }
   pintarMeuSocial();
-  preencherCabecalho(meuCab, dados, { posts: meusPosts.length, seguidores: contagem.seguidores, seguindo: contagem.seguindo });
+  preencherCabecalho(meuCab, dados, { posts: postsLidos ? meusPosts.length : ultimoNumero(chavePosts("meu-" + eu.uid)), seguidores: contagemLida ? contagem.seguidores : ultimoNumero(chaveRel("alvoId", eu.uid)), seguindo: contagemLida ? contagem.seguindo : ultimoNumero(chaveRel("seguidorId", eu.uid)) });
   pintarLinksPerfil(meuCab, eu.uid, { proprio: true });
   // Sem bio ou sem links o perfil fica limpo, como nas outras redes (adiciona-se em Editar perfil).
   // Estatísticas, selo e o resto ficam no ⋯ e no ícone ao lado dos números (antes eram cartões grandes aqui).
@@ -267,7 +267,7 @@ async function personalizarPerfil() {
 }
 
 function abrirInsightsPerfil() {
-  import("./insights.js?v=252").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
+  import("./insights.js?v=253").then((m) => m.abrirInsights()).catch((e) => toast("Não foi possível abrir as estatísticas: " + erroAmigavel(e)));
 }
 
 // ======================================================
@@ -344,10 +344,13 @@ function abrirFotoGrande({ uid, p, proprio }) {
 
 const contagem = { seguidores: 0, seguindo: 0 };
 const ppContagem = { seguidores: 0, seguindo: 0 }; // do perfil aberto (abas da lista)
+const chaveRel = (campo, uid) => `hf-conta-rel-${campo}-${uid}`, chavePosts = (uid) => `hf-conta-posts-${uid}`;
+const ultimoNumero = (k) => { try { const v = localStorage.getItem(k); return v !== null && Number.isFinite(Number(v)) ? Number(v) : null; } catch { return null; } };
+const guardarNumero = (k, n) => { try { localStorage.setItem(k, String(n)); } catch {} };
 // A última contagem fica no aparelho: sem internet o perfil mostra os números de antes (e não "0").
 async function contarRelacoes(campo, uid) {
   const q = fb.query(fb.collection(fb.db, "relacoes"), fb.where("tipo", "==", "seguir"), fb.where(campo, "==", uid));
-  const chave = `hf-conta-rel-${campo}-${uid}`;
+  const chave = chaveRel(campo, uid);
   const guardada = () => { const v = Number(localStorage.getItem(chave)); return Number.isFinite(v) ? v : 0; };
   if (navigator.onLine === false) return guardada();
   let n;
@@ -359,7 +362,7 @@ async function contarRelacoes(campo, uid) {
 async function atualizarContagens() {
   try {
     const [a, b] = await Promise.all([contarRelacoes("alvoId", eu.uid), contarRelacoes("seguidorId", eu.uid)]);
-    contagem.seguidores = a; contagem.seguindo = b;
+    contagem.seguidores = a; contagem.seguindo = b; contagemLida = true;
     renderizarMeuPerfil();
   } catch (e) { console.warn("Contagens indisponíveis:", e); }
 }
@@ -369,6 +372,9 @@ async function atualizarContagens() {
 // ======================================================
 async function buscarPosts(uid) {
   const col = fb.collection(fb.db, "diario");
+  // As escondidas e as agendadas (só no seu) são pedidas junto com a lista, não depois dela.
+  const meu = uid === eu.uid, agendadas = meu ? import("./agendadas.js?v=8").then(async (m) => ({ m, l: await m.minhasAgendadas(fb, uid) })).catch(() => null) : null;
+  const escondidas = meu ? fb.getDocs(fb.query(col, fb.where("autorId", "==", uid), fb.where("guardado", "==", true), fb.limit(60))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []) : null;
   const snap = await lerOrdenado(
     fb.query(col, fb.where("autorId", "==", uid), fb.orderBy("criadoEm", "desc"), fb.limit(120)),
     fb.query(col, fb.where("autorId", "==", uid), fb.limit(120)));
@@ -378,11 +384,13 @@ async function buscarPosts(uid) {
     // As suas escondidas de verdade (esqueletos sem criadoEm não vêm na consulta ordenada) e as agendadas
     // (agendadas/{id}, só você vê): guardar.js e agendadas.js.
     const [esq, ag] = await Promise.all([
-      fb.getDocs(fb.query(col, fb.where("autorId", "==", uid), fb.where("guardado", "==", true), fb.limit(60))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []),
-      import("./agendadas.js?v=8").then(async (m) => {
+      escondidas,
+      agendadas.then(async (r) => {
+        if (!r) return [];
         // Agendadas antigas (no Diário com data futura): passam para o lugar novo.
-        for (const x of lista.filter((p) => (p.agendadoPara?.toMillis?.() ?? 0) > Date.now())) await m.moverAntiga(fb, uid, x).catch(() => {});
-        return m.minhasAgendadas(fb, uid);
+        const antigas = lista.filter((p) => (p.agendadoPara?.toMillis?.() ?? 0) > Date.now());
+        for (const x of antigas) await r.m.moverAntiga(fb, uid, x).catch(() => {});
+        return antigas.length ? r.m.minhasAgendadas(fb, uid) : r.l;
       }).catch(() => [])
     ]);
     const agIds = new Set(ag.map((x) => x.id)), ja = new Set(lista.map((x) => x.id));
@@ -700,7 +708,7 @@ function opcoesPublicacao(post, art, i) {
           editarPublicacao(post, () => { const novo = itemFeed(post, i); art.replaceWith(novo); feedPerfil.obs?.observe(novo); renderizarGrade($("gradePosts"), meusPosts, { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") }); });
         } },
         { rotulo: "Quem curtiu", icone: "curtir", fn: () => abrirQuemCurtiu(post) },
-        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=255").then((m) => m.abrirEstatisticas(post)) },
+        { rotulo: "Estatísticas", icone: "graf", fn: () => import("./estatisticas-post.js?v=256").then((m) => m.abrirEstatisticas(post)) },
         { rotulo: "Comentários", icone: "chat", fn: () => abrirComentarios(post) },
         { rotulo: "Copiar link", icone: "link", fn: async () => { try { await navigator.clipboard.writeText(linkPub(post.id)); toast("Link da publicação copiado"); } catch { toast("Não foi possível copiar."); } } },
         { rotulo: "Apagar", icone: "lixo", perigo: true, fn: async () => { if (await apagarPublicacao(post)) { art.remove(); lista.splice(lista.indexOf(post), 1); if (!lista.length) fecharFolha("folhaFeed"); } } }
@@ -744,6 +752,8 @@ $("folhaFeed")?.addEventListener("fechada", () => { feedPerfil?.obs?.disconnect(
 function tomDoTexto(id) { let h = 0; for (const c of String(id || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 5; }
 
 async function carregarMeusPosts() {
+  // Há pouco o servidor disse que não há nenhuma: a frase de vazio já aparece, e a resposta de agora troca se precisar.
+  if (!postsLidos && navigator.onLine !== false && eraVazia("posts-" + eu.uid, 3 * 864e5)) renderizarGrade($("gradePosts"), [], { proprio: true, autor: dados, uid: eu.uid, barra: $("abasMeuPerfil") });
   // Primeira vez nesta página: a grade abre NA HORA com as publicações que o aparelho já tem (como os apps grandes) e a
   // lista completa do servidor (com as escondidas e as agendadas) entra por trás.
   if (!meusPosts.length && fb.getDocsFromCache) {
@@ -756,7 +766,8 @@ async function carregarMeusPosts() {
     } catch {}
   }
   try {
-    meusPosts = await buscarPosts(eu.uid); postsSemResposta = false;
+    meusPosts = await buscarPosts(eu.uid); postsSemResposta = false; postsLidos = true;
+    guardarNumero(chavePosts("meu-" + eu.uid), meusPosts.length); anotarVazia("posts-" + eu.uid, !meusPosts.length);
   } catch (e) {
     console.warn("Publicações indisponíveis:", e); // fica o que já estava na tela
     postsSemResposta = true;
@@ -1177,7 +1188,7 @@ async function abrirPerfilPublico(uid, { puxou = false, y = 0 } = {}) {
 
   // Cada parte aparece assim que chega: os botões na hora, os números e as publicações por trás.
   const numero1 = (k, v) => { if (!trocou()) cab.stat(k).querySelector(".num").textContent = v == null ? "–" : numero(v); };
-  for (const k of ["posts", "seguidores", "seguindo"]) numero1(k, null);
+  for (const [k, c] of [["posts", chavePosts(uid)], ["seguidores", chaveRel("alvoId", uid)], ["seguindo", chaveRel("seguidorId", uid)]]) numero1(k, ultimoNumero(c)); // o da última visita
   ppContagem.seguidores = 0; ppContagem.seguindo = 0;
   cedo.segs.then((n) => { if (trocou()) return; ppContagem.seguidores = n; numero1("seguidores", n); });
   cedo.sigs.then((n) => { if (trocou()) return; ppContagem.seguindo = n; numero1("seguindo", n); });
@@ -1210,25 +1221,31 @@ async function abrirPerfilPublico(uid, { puxou = false, y = 0 } = {}) {
   // O duo na capa segue a escolha do dono: clicável, só a foto ou oculto.
   cedo.vins.then((v) => { if (!trocou()) desenharDuoCapa(cab, uid, p, v); });
   // Atalhos dos negócios: só se a pessoa deixou aparecer no perfil (pref_publicas.negociosNoPerfil; padrão sim).
-  Promise.all([buscarNegocios(uid).then((lista) => semPausados(fb, lista)), atalhosNoPerfil(uid)])
-    .then(([lista, mostra]) => { if (trocou()) return; renderizarNegocios(cab.el("negocios"), mostra ? lista : [], { proprio: false, dono: { ...p, uid } }); pintarRedes(cab); }).catch(() => {});
+  // Quem já foi visto neste aparelho abre com a cópia; a lista do servidor troca por trás.
+  let negChegou = false;
+  const pintarNegs = (pedido, doServidor) => Promise.all([pedido.then((lista) => semPausados(fb, lista)), atalhosNoPerfil(uid)])
+    .then(([lista, mostra]) => { if (trocou() || (!doServidor && (negChegou || !lista.length))) return; negChegou ||= doServidor; renderizarNegocios(cab.el("negocios"), mostra ? lista : [], { proprio: false, dono: { ...p, uid } }); pintarRedes(cab); }).catch(() => {});
+  pintarNegs(buscarNegocios(uid, fb.getDocsFromCache), false); pintarNegs(buscarNegocios(uid), true);
   ppCab.stat("posts").addEventListener("click", () => $("ppGrade").scrollIntoView({ behavior: "smooth" }));
   // Publicações: a cópia do aparelho, depois as 12 mais novas, depois todas (só desenha de novo se mudou).
   let feita = null;
   const mostrar = (lista, todas) => {
     if (trocou() || !lista) return;
     const marca = lista.map((x) => x.id + (ms(x.editadoEm) || "")).join();
-    if (todas) numero1("posts", lista.length);
+    if (todas) { numero1("posts", lista.length); guardarNumero(chavePosts(uid), lista.length); }
     if (marca === feita) return;
     feita = marca; renderizarGrade($("ppGrade"), lista, { proprio: false, autor: { ...p, uid }, uid });
   };
   if (feita == null && !$("ppGrade").children.length) $("ppGrade").replaceChildren(...Array.from({ length: 6 }, () => el("span", "tile pp-esq")));
+  // Há pouco não havia nenhuma: a frase já aparece; sem resposta agora, a tela diz que não carregou.
+  const kv = "posts-" + uid; let supos = false;
+  if (navigator.onLine !== false && eraVazia(kv, 3 * 864e5)) { mostrar([]); supos = true; }
   let chegou = 0; // o que chega depois é sempre mais completo
   cedo.posts.copia.then((l) => { if (l?.length && chegou < 1) { chegou = 1; mostrar(l); } });
   cedo.posts.primeiras.then((l) => { if (l && chegou < 2) { chegou = 2; if (feita == null || !l.every((x) => feita.includes(x.id))) mostrar(l); } });
   const lista = await cedo.posts.todas.catch(() => null); chegou = 3; if (trocou()) return;
-  if (lista) mostrar(lista, true);
-  else if (feita == null) { const v = el("div", "vazio-grade"); v.append(el("strong", null, "Não deu para carregar as publicações"), "Confira a internet e puxe para atualizar."); $("ppGrade").replaceChildren(v); }
+  if (lista) { mostrar(lista, true); anotarVazia(kv, !lista.length); }
+  else if (feita == null || (supos && !feita)) { const v = el("div", "vazio-grade"); v.append(el("strong", null, "Não deu para carregar as publicações"), "Confira a internet e puxe para atualizar."); $("ppGrade").replaceChildren(v); }
   if (y && scrollY < 5) { scrollTo({ top: y, behavior: "instant" }); if (telaApp?.cobre()) telaApp.ir(y); }
 }
 let ppSeguiu = null;
@@ -1244,8 +1261,9 @@ async function pintarComuns(cab, uid, trocou) {
 function postsDePerfil(uid) {
   const col = fb.collection(fb.db, "diario"), q = (n) => fb.query(col, fb.where("autorId", "==", uid), fb.orderBy("criadoEm", "desc"), fb.limit(n));
   const agora = Date.now(), limpar = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => (ms(x.ocultoAte) || 0) <= agora && (ms(x.agendadoPara) || 0) <= agora);
-  const primeiras = fb.getDocs(q(12)).then(limpar).catch(() => null);
-  return { copia: fb.getDocsFromCache ? fb.getDocsFromCache(q(120)).then(limpar).catch(() => null) : Promise.resolve(null), primeiras, todas: primeiras.then(() => buscarPosts(uid)) };
+  let inteira = false; // vieram menos de 12 do servidor: são todas, não precisa ler de novo
+  const primeiras = fb.getDocs(q(12)).then((s) => { inteira = s.size < 12 && !s.metadata?.fromCache; return limpar(s); }).catch(() => null);
+  return { copia: fb.getDocsFromCache ? fb.getDocsFromCache(q(120)).then(limpar).catch(() => null) : Promise.resolve(null), primeiras, todas: primeiras.then((l) => (inteira ? l : buscarPosts(uid))) };
 }
 
 // ======================================================
@@ -1482,8 +1500,8 @@ const NEGOCIOS = {
 };
 let meusNegocios = [];
 
-async function buscarNegocios(uid) {
-  const snap = await fb.getDocs(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", uid), fb.limit(8)));
+async function buscarNegocios(uid, ler = fb.getDocs) {
+  const snap = await ler(fb.query(fb.collection(fb.db, "negocios"), fb.where("donoId", "==", uid), fb.limit(8)));
   if (uid === eu.uid && snap.empty && snap.metadata.fromCache) throw new Error("sem resposta do servidor");
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => Object.keys(NEGOCIOS).indexOf(a.tipo) - Object.keys(NEGOCIOS).indexOf(b.tipo));
 }

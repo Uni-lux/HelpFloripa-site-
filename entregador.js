@@ -6,7 +6,8 @@
 // A posição vai para o pedido a cada poucos segundos: é ela que move o carrinho no mapa de quem pediu.
 // Parâmetros: ?convite=NICK (quem convidou), ?pedido=ID (abrir um chamado vindo do Mensagens).
 // =====================================================
-import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=289";
+import { anotarVazia, eraVazia } from "./rapido.js?v=2";
+import { $, toast, abrirOpcoes, erroAmigavel, fb, eu, dados, iniciarRede } from "./rede.js?v=290";
 import { confirmarHF } from "./confirmar.js?v=33";
 import { ligar } from "./chamadas.js?v=49";
 import { criarMapa, buscarRota, linkNavegar } from "./mapa-vivo.js?v=8";
@@ -31,11 +32,19 @@ const painel = () => $("painel");
 (async () => {
   try { await iniciarRede(); }
   catch (e) { painel().replaceChildren(h("p", "ent-sub", e.message || "Entre na sua conta.")); return; }
+  const cadastro = lerCadastro(); // junto com o mapa
   try { M = await criarMapa($("mapa")); } catch { $("mapa").classList.add("sem-mapa"); }
   $("btVoltar").addEventListener("click", () => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin && !/\/(login|cadastre-se|conta|verificar-email)\.html/.test(document.referrer)) history.back(); else irPara("index.html"); });
   $("btMinhaPos").addEventListener("click", () => { if (pos) { M?.prender(); M?.irPara(pos, 16); } else pedirGps(); });
   const p = painel(); if ("ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--painel-h", p.offsetHeight + "px")).observe(p);
-  await lerCadastro();
+  const kv = "entregador-" + eu.uid;
+  // Há pouco não era entregador: o cadastro já abre; se agora for, o painel entra no lugar.
+  const supos = navigator.onLine !== false && eraVazia(kv, 3 * 864e5);
+  if (supos) telaCadastro();
+  await cadastro;
+  if (supos && !cad && !cadFalhou) return;
+  // Sem resposta não quer dizer "não é entregador": antes abria o cadastro a quem já tinha.
+  if (cadFalhou) { p.replaceChildren(vazioRede("Sem conexão: não deu para abrir o seu painel.", () => location.reload())); return; }
   if (!cad) { telaCadastro(); return; }
   ouvirTrabalho();
   ouvirDiretos();
@@ -43,9 +52,10 @@ const painel = () => $("painel");
   addEventListener("pagehide", () => { if (online && !trabalho) fb.deleteDoc(fb.doc(fb.db, "entregadores_online", eu.uid)).catch(() => {}); });
 })();
 
+let cadFalhou = false;
 async function lerCadastro() {
-  try { const s = await fb.getDoc(fb.doc(fb.db, "entregadores", eu.uid)); cad = s.exists() ? s.data() : null; }
-  catch { cad = null; }
+  try { const s = await fb.getDoc(fb.doc(fb.db, "entregadores", eu.uid)); cad = s.exists() ? s.data() : null; cadFalhou = false; if (!s.metadata.fromCache) anotarVazia("entregador-" + eu.uid, !cad); }
+  catch { cad = null; cadFalhou = true; }
 }
 function topo(t, sub = "", on = online) { $("tituloTopo").textContent = t; $("subTopo").textContent = sub; $("pontoTopo").classList.toggle("off", !on); }
 
@@ -62,7 +72,7 @@ async function telaCadastro(editar = false) {
   // Conta verificada (selo) é obrigatória para levar pessoas e encomendas.
   if (!dados.verificado && !cad) {
     const n = h("div", "ent-nota alerta"); n.append(ic("alerta"), h("span", null, "Para levar pessoas e encomendas, sua conta precisa ser verificada (documento com foto e selfie)."));
-    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=246"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
+    frag.append(n, botao("Verificar minha conta", "ent-btn", async () => { const m = await import("./verificacao.js?v=247"); m.abrirVerificacao({ aoMudar: () => location.reload() }); }));
     frag.appendChild(botao("Pedir uma entrega", "ent-texto", () => irPara("entregas.html")));
     p.replaceChildren(frag);
     return;
