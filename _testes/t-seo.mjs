@@ -9,12 +9,14 @@ const R = new URL("..", import.meta.url).pathname;
 const ler = (f) => readFileSync(R + f, "utf8");
 const PUB = ["index.html", "login.html", "cadastre-se.html", "recuperar-senha.html", "ajuda.html", "sobre.html", "contato.html", "clientes.html", "profissionais.html", "socios-parcerias.html", "seguranca.html", "diretrizes.html", "como-ordenamos.html", "termos.html", "privacidade.html"];
 const PRIV = ["admin.html", "configuracoes.html", "conta.html", "feed.html", "mensagens.html", "mural.html", "negocios.html", "notificacoes.html", "compartilhar.html", "social.html", "suporte.html", "usuarios.html", "rede.html", "verificar-email.html", "offline.html", "link.html", "404.html"];
+// Endereço oficial: as 11 públicas sem ".html" (02/01/2027); entrar, cadastro e recuperar senha com.
+const end = (f) => "https://helpfloripa.com.br/" + (f === "index.html" ? "" : /^(login|cadastre-se|recuperar-senha)/.test(f) ? f : f.replace(".html", ""));
 const titulos = new Set();
 for (const f of PUB) {
   const s = ler(f);
   const t = s.match(/<title>([^<]*)<\/title>/)?.[1] || "", d = s.match(/<meta name="description" content="([^"]*)"/)?.[1] || "";
   const can = [...s.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1]);
-  const okHead = t && /Help Floripa/.test(t) && d.length >= 90 && d.length <= 190 && can.length === 1 && can[0] === (f === "index.html" ? "https://helpfloripa.com.br/" : "https://helpfloripa.com.br/" + f)
+  const okHead = t && /Help Floripa/.test(t) && d.length >= 90 && d.length <= 190 && can.length === 1 && can[0] === end(f)
     && /og:image" content="https:\/\/helpfloripa.com.br\/compartilhar.png"/.test(s) && /og:site_name" content="Help Floripa"/.test(s) && !/name="robots" content="noindex/.test(s);
   ok(okHead, `${f}: “${t}” · descrição ${d.length} letras · canonical · prévia`);
   titulos.add(t);
@@ -28,7 +30,7 @@ for (const f of ["index.html", "login.html"]) {
 ok(PRIV.every((f) => /<meta name="robots" content="noindex"/.test(ler(f))), "área de quem tem conta com noindex (fora da busca)");
 ok(!/sem comiss/i.test(ler("login.html")) && !/sem comiss/i.test(ler("cadastre-se.html")), "Entrar/Criar conta sem “sem comissão” (texto que o Google mostrava)");
 const sm = ler("sitemap.xml");
-ok(PUB.every((f) => sm.includes("https://helpfloripa.com.br/" + (f === "index.html" ? "" : f) + "</loc>")) && !/feed\.html|mensagens\.html/.test(sm), "sitemap com as páginas públicas e sem as da conta");
+ok(PUB.every((f) => sm.includes(end(f) + "</loc>")) && !/feed\.html|mensagens\.html/.test(sm), "sitemap com as páginas públicas e sem as da conta");
 ok(/Sitemap: https:\/\/helpfloripa.com.br\/sitemap.xml/.test(ler("robots.txt")) && !/Disallow: \/feed/.test(ler("robots.txt")), "robots aponta o sitemap e não esconde as páginas com noindex");
 
 // Esqueceu a senha? (sem login)

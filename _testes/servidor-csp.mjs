@@ -14,7 +14,8 @@ http.createServer(async (req, res) => {
     if (!f.startsWith(SITE)) throw new Error("fora");
     // Como o GitHub Pages: endereço que não existe devolve o 404.html (com status 404). É ele que abre os links curtos /@nome.
     let corpo, status = 200, arq = f;
-    try { corpo = await readFile(f); } catch { arq = join(SITE, "404.html"); corpo = await readFile(arq); status = 404; }
+    if (!extname(f) && !p.startsWith("@")) try { await readFile(f + ".html"); arq = f + ".html"; } catch {} // GitHub Pages: /ajuda abre ajuda.html
+    try { corpo = await readFile(arq); } catch { arq = join(SITE, "404.html"); corpo = await readFile(arq); status = 404; }
     // Índice de versões do app (app-versoes.json): aqui o HTML sai com o CSP trocado, então o resumo das páginas é
     // refeito do HTML como ele sai daqui. Com ETag e "no-cache", como no GitHub Pages (sem mudança = 304).
     if (p === "app-versoes.json") {

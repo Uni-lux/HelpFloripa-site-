@@ -179,7 +179,7 @@ function montarGaveta() {
   const anunciar = el("a", "gaveta-anunciar"); anunciar.href = "negocios.html"; anunciar.id = "gavetaAnunciar";
   anunciar.append(iconeMenu("mais"), el("span", null, "Anunciar no Help Floripa"));
   g.appendChild(anunciar);
-  const aqui = location.pathname.split("/").pop() || "index.html";
+  const arqDe = (u) => (u.pathname.split("/").pop() || "index.html").replace(/^[^.]+$/, "$&.html"), aqui = arqDe(location); // as públicas aparecem sem ".html"
   SECOES_MENU.forEach(([titulo, itens]) => {
     const sec = el("nav", "gaveta-secao"); sec.setAttribute("aria-label", titulo);
     sec.appendChild(el("h3", null, titulo));
@@ -206,7 +206,7 @@ function montarGaveta() {
   // O menu continua aberto por trás da página que ele abre: o voltar cai nele, no mesmo lugar (28/12/2026, pedido do dono). Só fecha se o link é daqui.
   g.addEventListener("click", (e) => {
     const a = e.target.closest?.("a[href]"); if (!a || a.target === "_blank") return; guardarRolagem();
-    const u = new URL(a.href, location.href); if ((u.pathname.split("/").pop() || "index.html") === aqui) { fecharGaveta(); return; }
+    const u = new URL(a.href, location.href); if (arqDe(u) === aqui) { fecharGaveta(); return; }
     try { sessionStorage.setItem(CHAVE_VOLTA, location.pathname + location.search); } catch {}
   });
   // Rodapé
