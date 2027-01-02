@@ -127,21 +127,8 @@ Me avise depois de cada um. Os segredos vão só pelo Cloud Shell, nunca no chat
       Inclui ligar o provedor **E-mail/senha** em Authentication → Método de login (está DESATIVADO de propósito
       desde antes de 18/12/2026: quem já estava conectado continua, ninguém novo entra nem se cadastra) e então fazer
       o teste do link dos e-mails (recuperar senha → página "Criar senha nova" do site).
-- [ ] **(eu, decidido por você em 19/12/2026: "no final do projeto")** Proteção e correções nas **39 páginas** que
-      ainda têm a proteção antiga contra embutir (`window.top !== window.self`, que deixa a página À MOSTRA num quadro
-      com os scripts desligados): 404, admin, ajuda, alertas, automotivo, clientes, como-ordenamos, comunidade,
-      configuracoes, conta, contato, delivery, diretrizes, entregador, entregas, feed, imoveis, index, mensagens, mural,
-      negocios, notas, notificacoes, presentes, privacidade, profissionais, reclamacoes, recuperar-senha, saude, seguranca,
-      servicos, shopping, sobre, social, socios-parcerias, suporte, termos, usuarios, verificar-email.
-      Como fazer (igual ao login/cadastro): trocar o script por `<style id="hfSoSozinha">html{display:none!important}</style>`
-      + script que só tira o estilo quando `top === self` (ou a rede.html do próprio site, nas páginas que abrem dentro
-      dela; as páginas em modo leitura `?leitura=1` — termos/privacidade — e a ajuda/suporte embutidas no Mensagens
-      precisam continuar abrindo no próprio site). Para cada página, no padrão de qualidade: revisar o código que ela usa
-      (endereço com ?redirect=/?continuar=/ids, textos de quem usa, erros que aparecem em inglês, clique duplo, sem
-      internet, servidor recusando), corrigir, escrever o teste com os casos de erro e fazer a contraprova (o teste tem
-      que falhar com a página antiga). Modelo: `_testes/t-login-protecao.mjs` e `t-cadastro-protecao.mjs`.
-      Começar por recuperar-senha e verificar-email (acesso), depois as que mexem com conta e dinheiro
-      (configuracoes, conta, negocios, mensagens, admin), depois o resto. Um PR por grupo.
+- [x] **(eu)** Proteção contra embutir nas páginas que tinham a antiga (41) e nas que não tinham nenhuma (`rede`, `link`). Feita em 01/01/2027 com o
+      sim do dono, num PR só: `t-sem-embutir.mjs` abre as 46 páginas em 4 tipos de quadro. A revisão do código de cada uma foi na etapa 4.
 - [ ] **(você)** Search Console: enviar o `sitemap.xml` e pedir nova indexação do `/` e do `login.html`.
 - [ ] **(você)** Perfil da Empresa no Google.
 - [ ] **(você)** E-mails do domínio (imprensa@, privacidade@, juridico@, contato@) → depois eu troco no site.

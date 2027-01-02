@@ -6,7 +6,7 @@ Testes: t-sem-login t-entrar t-emails-conta t-cadastro-passos t-cadastro-proteca
 ## Onde estamos (01/01/2027)
 - Pronto: entrar por e-mail, @ ou celular; cadastro em 3 passos; e-mails próprios pelo Resend; páginas institucionais refeitas.
 - O provedor E-mail/senha está desativado no console de propósito, com o site fechado: ligar só no lançamento.
-- login, cadastre-se e conta-acao já têm a proteção reforçada contra embutir; faltam 39 páginas (etapa 7, esperando o sim do dono).
+- Todas as páginas têm a proteção contra embutir (`hfSoSozinha`, 01/01/2027): a página nasce escondida e só aparece sozinha, na rede ou em quadro daqui. Página nova: copiar o bloco do `<head>` de uma parecida; `t-sem-embutir` confere a pasta inteira.
 
 ## Decidido pelo dono (não desfazer)
 - Login só por e-mail e senha, sem Google/Facebook. Idade mínima 16 anos.
